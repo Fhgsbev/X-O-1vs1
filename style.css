@@ -1,0 +1,17 @@
+#board {
+  display: grid;
+  grid-template-columns: repeat(3, 110px);
+  gap: 12px;
+  justify-content: center;
+  margin-top: 30px;
+  position: relative; /* مهم */
+}
+
+#winline {
+  position: absolute;
+  height: 8px;
+  background: linear-gradient(to right, #00eaff, #ff4d6d);
+  border-radius: 4px;
+  transform-origin: left center;
+  display: none;
+}

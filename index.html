@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+</head>
+
+<body>
+  
+</body>
+
+</html>
+
+
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>X-O Game</title>
+
+<style>
+body{
+  text-align:center;
+  font-family:'Cairo',sans-serif;
+  background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  color:white;
+}
+
+/* PLAYERS */
+.players{
+  display:flex;
+  justify-content:center;
+  gap:15px;
+  flex-wrap:wrap;
+  margin-top:10px;
+}
+
+input{
+  padding:14px 20px;
+  border-radius:15px;
+  border:none;
+  outline:none;
+  font-size:16px;
+  width:190px;
+  text-align:center;
+  background:rgba(255,255,255,0.1);
+  color:white;
+  box-shadow:0 5px 15px rgba(0,0,0,0.3);
+}
+
+/* BUTTONS */
+button{
+  margin:10px;
+  padding:15px 35px;
+  font-size:18px;
+  border:none;
+  border-radius:20px;
+  cursor:pointer;
+  color:white;
+  background:linear-gradient(45deg,#00eaff,#ff4d6d);
+}
+
+/* BOARD */
+#board{
+  display:grid;
+  grid-template-columns:repeat(3,110px);
+  gap:12px;
+  justify-content:center;
+  margin-top:20px;
+  position:relative;
+}
+
+.cell{
+  width:110px;height:110px;
+  background:rgba(255,255,255,0.08);
+  border-radius:20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  position:relative;
+}
+
+/* X */
+.cell.x::before,.cell.x::after{
+  content:"";
+  position:absolute;
+  width:60px;height:8px;
+  background:#00eaff;
+}
+.cell.x::before{transform:rotate(45deg);}
+.cell.x::after{transform:rotate(-45deg);}
+
+/* O */
+.cell.o::before{
+  content:"";
+  width:60px;height:60px;
+  border:8px solid #ff4d6d;
+  border-radius:50%;
+}
+
+/* PREVIEW */
+.cell.preview::before{
+  content:"X";
+  opacity:0.3;
+  font-size:40px;
+}
+
+/* WIN LINE */
+#winline{
+  position:absolute;
+  height:8px;
+  background:linear-gradient(to right,#00eaff,#ff4d6d);
+  border-radius:5px;
+  display:none;
+  transform-origin:left center;
+}
+
+/* STATUS COLORS */
+.status-x{color:#00eaff;}
+.status-o{color:#ff4d6d;}
+
+/* TIMER */
+#timer{
+  font-size:22px;
+  margin-top:5px;
+}
+
+/* SHAKE */
+@keyframes shake{
+  0%{transform:translate(0);}
+  25%{transform:translate(6px);}
+  50%{transform:translate(-6px);}
+  75%{transform:translate(6px);}
+  100%{transform:translate(0);}
+}
+.win{
+  animation:shake 0.4s;
+}
+</style>
+
+</head>
+
+<body>
+
+<h1>🎮 X-O Game</h1>
+
+<div class="players">
+  <input id="p1" placeholder="اسم اللاعب X">
+  <input id="p2" placeholder="اسم اللاعب O">
+</div>
+
+<button onclick="setMode('pvp')">👤 ضد لاعب</button>
+<button onclick="setMode('ai')">🤖 ضد AI</button>
+<button onclick="toggleMusic()">🎵 موسيقى</button>
+
+<h3 id="score">X:0 | O:0 | 🤝:0</h3>
+<h3 id="timer">⏳ 5</h3>
+<h2 id="status"></h2>
+
+<div id="board">
+  <div id="winline"></div>
+</div>
+
+<!-- AUDIO -->
+<audio id="clickX" src="https://www.myinstants.com/media/sounds/click.mp3"></audio>
+<audio id="clickO" src="https://www.myinstants.com/media/sounds/click.mp3"></audio>
+<audio id="winSound" src="https://www.myinstants.com/media/sounds/tada.mp3"></audio>
+<audio id="drawSound" src="https://www.myinstants.com/media/sounds/error.mp3"></audio>
+<audio id="bgMusic" src="Morning-Routine-Lofi-Study-Music(chosic.com).mp3" loop></audio>
+
+<script>
+
+let board=["","","","","","","","",""];
+let currentPlayer="X";
+let gameMode="";
+let gameActive=true;
+let score={X:0,O:0,draw:0};
+let time=5;
+let timerInterval;
+
+const boardDiv=document.getElementById("board");
+const winline=document.getElementById("winline");
+const bgMusic=document.getElementById("bgMusic");
+
+/* CREATE BOARD */
+function createBoard(){
+  boardDiv.innerHTML='<div id="winline"></div>';
+  for(let i=0;i<9;i++){
+    const div=document.createElement("div");
+    div.classList.add("cell");
+
+    if(board[i]==="X") div.classList.add("x");
+    if(board[i]==="O") div.classList.add("o");
+
+    div.onclick=()=>makeMove(i);
+
+    div.onmouseover=()=>{
+      if(board[i]==="") div.classList.add("preview");
+    }
+    div.onmouseout=()=>div.classList.remove("preview");
+
+    boardDiv.appendChild(div);
+  }
+}
+
+/* STATUS */
+function updateStatus(){
+  const status=document.getElementById("status");
+  status.classList.remove("status-x","status-o");
+
+  if(currentPlayer==="X") status.classList.add("status-x");
+  else status.classList.add("status-o");
+
+  status.innerText="دور " + getName(currentPlayer);
+}
+
+/* MOVE */
+function makeMove(i){
+  if(board[i]!==""||!gameActive) return;
+
+  board[i]=currentPlayer;
+
+  // صوت
+  if(currentPlayer==="X") document.getElementById("clickX").play();
+  else document.getElementById("clickO").play();
+
+  createBoard();
+
+  let win=checkWin();
+  if(win){
+    showWinLine(win);
+    score[currentPlayer]++;
+    updateScore();
+
+    document.getElementById("status").innerText=getName(currentPlayer)+" فاز 🎉";
+    document.getElementById("winSound").play();
+
+    // اهتزاز
+    document.body.classList.add("win");
+    setTimeout(()=>document.body.classList.remove("win"),400);
+
+    gameActive=false;
+    clearInterval(timerInterval);
+    return;
+  }
+
+  if(!board.includes("")){
+    score.draw++;
+    updateScore();
+    document.getElementById("status").innerText="تعادل 🤝";
+    document.getElementById("drawSound").play();
+
+    gameActive=false;
+    clearInterval(timerInterval);
+    return;
+  }
+
+  currentPlayer=currentPlayer==="X"?"O":"X";
+  updateStatus();
+  startTimer();
+
+  if(gameMode==="ai" && currentPlayer==="O"){
+    setTimeout(aiMove,400);
+  }
+}
+
+/* TIMER */
+function startTimer(){
+  clearInterval(timerInterval);
+  time=5;
+  document.getElementById("timer").innerText="⏳ "+time;
+
+  timerInterval=setInterval(()=>{
+    time--;
+    document.getElementById("timer").innerText="⏳ "+time;
+
+    if(time===0){
+      currentPlayer=currentPlayer==="X"?"O":"X";
+      updateStatus();
+      startTimer();
+    }
+  },1000);
+}
+
+/* AI */
+function aiMove(){
+  let empty=board.map((v,i)=>v===""?i:null).filter(v=>v!==null);
+  makeMove(empty[Math.floor(Math.random()*empty.length)]);
+}
+
+/* WIN */
+function checkWin(){
+  const w=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for(let l of w){
+    if(board[l[0]]&&board[l[0]]===board[l[1]]&&board[l[1]]===board[l[2]]){
+      return l;
+    }
+  }
+  return null;
+}
+
+/* WIN LINE */
+function showWinLine(line){
+  const cells=document.querySelectorAll(".cell");
+  const a=cells[line[0]];
+  const b=cells[line[2]];
+
+  const x1=a.offsetLeft+a.offsetWidth/2;
+  const y1=a.offsetTop+a.offsetHeight/2;
+  const x2=b.offsetLeft+b.offsetWidth/2;
+  const y2=b.offsetTop+b.offsetHeight/2;
+
+  const length=Math.hypot(x2-x1,y2-y1);
+  const angle=Math.atan2(y2-y1,x2-x1);
+
+  winline.style.display="block";
+  winline.style.width=length+"px";
+  winline.style.left=x1+"px";
+  winline.style.top=y1+"px";
+  winline.style.transform=`rotate(${angle}rad)`;
+}
+
+/* SCORE */
+function updateScore(){
+  document.getElementById("score").innerText=
+  `X:${score.X} | O:${score.O} | 🤝:${score.draw}`;
+}
+
+/* MODE */
+function setMode(m){
+  gameMode=m;
+  resetGame();
+}
+
+/* RESET */
+function resetGame(){
+  board=["","","","","","","","",""];
+  gameActive=true;
+  currentPlayer="X";
+  createBoard();
+  updateStatus();
+  startTimer();
+  winline.style.display="none";
+}
+
+/* NAMES */
+function getName(p){
+  return p==="X"
+    ? document.getElementById("p1").value||"X"
+    : document.getElementById("p2").value||"O";
+}
+
+/* MUSIC */
+function toggleMusic(){
+  if(bgMusic.paused){
+    bgMusic.volume=0.5; // رفع صوت الموسيقى
+    bgMusic.play();
+  }else{
+    bgMusic.pause();
+  }
+}
+
+createBoard();
+updateStatus();
+
+</script>
+
+</body>
+</html>
+
